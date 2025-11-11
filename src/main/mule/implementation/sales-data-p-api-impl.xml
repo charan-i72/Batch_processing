@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:os="http://www.mulesoft.org/schema/mule/os"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xmlns:ftp="http://www.mulesoft.org/schema/mule/ftp"
+      xmlns:http="http://www.mulesoft.org/schema/mule/http"
+      xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="
+http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/ftp http://www.mulesoft.org/schema/mule/ftp/current/mule-ftp.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/os http://www.mulesoft.org/schema/mule/os/current/mule-os.xsd">
+
+    <sub-flow name="get-summary-sub-flow" doc:id="71992c85-79ec-45d3-a5de-569fc2455ad1">
+
+        <!-- SUCCESS SECTION -->
+
+
+        <!-- ERROR SECTION -->
+
+
+        <!-- BUILD SUMMARY -->
+
+
+        <!-- CALL SYSTEM API FOR MAILING -->
+		<os:retrieve doc:name="Retrieve all the file summary" doc:id="1fbd8c61-44cf-4c27-90e0-70c561430ecc" key='latest_Summary' objectStore="orders_lastupdated_store" target="summary"/>
+		<ee:transform doc:name="payload to sent to system api" doc:id="db2e3fb7-d509-4ab5-bbd6-9271771a6e77" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+{
+    to: "kagulacharanyadavv@gmail.com",
+    subject: "Sales Batch Summary",
+    body: 
+        "File Name: " ++ (vars.summary.fileName default "") ++
+        ", Status: " ++ (vars.summary.status default "") ++
+        ", Timestamp: " ++ (vars.summary.timestamp as String)
+}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<http:request method="POST" doc:name="calling system api for mailing " doc:id="03673c08-e4e8-48d5-b702-72e46a1ab1f5" config-ref="HTTP_Request_configuration" path="/api/email" responseTimeout="#[500000]"/>
+
+    
+</sub-flow>
+
+</mule>

@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:os="http://www.mulesoft.org/schema/mule/os" xmlns:ftp="http://www.mulesoft.org/schema/mule/ftp"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns:batch="http://www.mulesoft.org/schema/mule/batch" xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns:sftp="http://www.mulesoft.org/schema/mule/sftp" xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/sftp http://www.mulesoft.org/schema/mule/sftp/current/mule-sftp.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+http://www.mulesoft.org/schema/mule/batch http://www.mulesoft.org/schema/mule/batch/current/mule-batch.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/ftp http://www.mulesoft.org/schema/mule/ftp/current/mule-ftp.xsd
+http://www.mulesoft.org/schema/mule/os http://www.mulesoft.org/schema/mule/os/current/mule-os.xsd">
+	<!-- [STUDIO:"schedulerFlow"]<flow name="schedulerFlow" doc:id="021605dc-75ee-4b8f-89bc-0bd9297c72e5" >
+		<scheduler doc:name="Scheduler" doc:id="f5fc1a19-687f-4fe2-9ac8-45faa23353f9" >
+			<scheduling-strategy >
+				<fixed-frequency frequency="2" timeUnit="MINUTES"/>
+			</scheduling-strategy>
+		</scheduler>
+		<logger level="INFO" doc:name="Scheduler triggered" doc:id="af20dadd-a12f-4a44-bdfd-8280a009c0fe" message="Scheduler triggered"/>
+		<sftp:list doc:name="Listing all the files" doc:id="819f848d-ed33-46b8-9a92-a9008a1c92e0" config-ref="SFTP_Config" directoryPath="/SFTP files" />
+		<logger level="INFO" doc:name="Files found" doc:id="f66f6f49-98e2-442c-b3f6-6735bc232fc0" message='#["Files found"&#93;' />
+		<foreach doc:name="For Each" doc:id="3c91a494-1241-4e17-8717-5bd553614e2d" collection="#[payload&#93;">
+			<sftp:read doc:name="Reading each file data" doc:id="55117739-8123-426f-8cb3-779af03da732" config-ref="SFTP_Config" path="#[payload&#93;" target="fileData" />
+			<logger level="DEBUG" doc:name="Debug LOG" doc:id="100dc91a-5c4f-4138-9a4a-3a592802cee8" message="#[payload&#93;" />
+			<ee:transform doc:name="mapping converting into json" doc:id="2f155677-c8f9-452e-a08e-2149c5d87bec" >
+				<ee:message >
+					<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+var c= vars.fileData
+&#45;&#45;-
+c map(x)->{
+    "CustomerID": x.CustomerID,
+    "ProductID": x.ProductID,
+    "ProductName": x.ProductName,
+    "Quantity": x.Quantity as Number,
+    "Amount": x.Amount as Number,
+    "OrderDate": x.OrderDate
+}
+    &#93;&#93;></ee:set-payload>
+				</ee:message>
+			</ee:transform>
+			<set-variable value="#[payload&#93;" doc:name="fileName" doc:id="700a80ee-33dd-417a-900c-76dbd8279a8f" variableName="orgFileName" />
+			<set-variable value="#[attributes.path&#93;" doc:name="filePath" doc:id="d3dbcef4-0749-48a8-aa2d-df8684a8f91d" variableName="filePath" />
+			<logger level="DEBUG" doc:name="DEBUG LOG" doc:id="0971fbd4-c3f2-4772-9fd4-4bf8c7bb54f5" message="#[payload&#93;" />
+			<batch:job jobName="Batch-Job" doc:id="b127012a-6d1b-41b3-bf03-1ec456caf3b8" blockSize="25" maxFailedRecords="-1">
+				<batch:process-records >
+					<batch:step name="validation" doc:id="9f8c2af0-31ed-43cb-80d2-103b9387b87d" >
+						<logger level="DEBUG" doc:name="Logger" doc:id="3ee01b77-7c27-4ffa-b74f-6b92953e574d" message="#[payload&#93;" />
+						<ee:transform doc:name="Transform Message" doc:id="2d300914-04ea-424a-8867-c6d9f5075080" >
+							<ee:message >
+								<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+&#45;&#45;-
+if (payload.CustomerID == null or payload.CustomerID == "" or payload.Quantity < 0)
+    payload ++ { status: "Failure" }
+else
+    payload ++ { status: "Success" }&#93;&#93;></ee:set-payload>
+							</ee:message>
+						</ee:transform>
+					</batch:step>
+					<batch:step name="batch_step_success" doc:id="74008711-cccb-4c53-9c32-0f9490161a7d" acceptExpression="payload.status == 'Success'" >
+						<logger level="DEBUG" doc:name="Logger" doc:id="23387527-b8ea-41e2-a2c4-f5ffcfcbbfc9" message="#[payload&#93;" />
+						<set-variable value='#["/ftp/success/" ++ ((vars.filePath as String splitBy "/")[ -1 &#93; replace ".csv" with "") ++ "_success_" ++ (now() as String {format: "yyyyMMdd"}) ++ ".csv"&#93;' doc:name="successfile" doc:id="5065ca3f-3c74-4da1-8592-817d7eed6c5a" variableName="successFile"/>
+						<os:contains doc:name="Contains successfile data" doc:id="da51d9e8-317c-4ea1-91f3-fc02c60f5d2b" key="#[vars.successFile&#93;" objectStore="orders_lastupdated_store" target="successHeaderExists"/>
+						<choice doc:name="Choice to whether headers exist or not" doc:id="cf6c451e-c828-41b7-beb0-d0152a6e6e5e" >
+							<when expression="#[vars.successHeaderExists == true&#93;">
+								<ftp:write doc:name="appeding the file data" doc:id="4cf086e4-939b-46ba-9699-bf0e5600e6ea" config-ref="FTP_Config" path="#[vars.successFile&#93;" mode="APPEND">
+									<ftp:content ><![CDATA[#[%dw 2.0
+output text/csv header=false
+&#45;&#45;-
+[payload - "status"&#93;&#93;&#93;&#93;></ftp:content>
+								</ftp:write>
+							</when>
+							<otherwise >
+								<ftp:write doc:name="appending" doc:id="13e48aff-abb1-41ff-990f-d8d179e0d9fd" config-ref="FTP_Config" path="#[vars.successFile&#93;" mode="APPEND">
+									<ftp:content ><![CDATA[#[%dw 2.0
+output text/csv header=true
+&#45;&#45;-
+[payload - "status"&#93;&#93;&#93;&#93;></ftp:content>
+								</ftp:write>
+								<os:store doc:name="Store all the data" doc:id="9d6a972f-9662-4ddd-ae23-a23848ee80c5" key="#[vars.successFile&#93;" objectStore="orders_lastupdated_store"/>
+							
+</otherwise>
+						</choice>
+						<ee:transform doc:name="payload to insert in the DB" doc:id="8efadba0-9535-449c-95ac-3a38a57abaa6" >
+							<ee:message >
+								<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+&#45;&#45;-
+[payload - "status"&#93;&#93;&#93;></ee:set-payload>
+							</ee:message>
+						</ee:transform>
+						<http:request method="POST" doc:name="calling system api for inserting into DB" doc:id="3fa83bc0-5b11-42c9-9c95-0a1f88446857" config-ref="HTTP_Request_configuration" path="/api/records" responseTimeout="#[500000&#93;" />
+					</batch:step>
+					<batch:step name="batch_step_failure" doc:id="31b563e9-7b11-4d5c-98a7-23ee68ae30a3" acceptExpression="payload.status == 'Failure'" >
+						<logger level="DEBUG" doc:name="DEBUG LOG" doc:id="ad845b6f-6731-40be-a883-a26431a31278" message="#[payload&#93;" />
+						<set-variable value='#["/ftp/error/" ++ ((vars.filePath as String splitBy "/")[ -1 &#93; replace ".csv" with "") ++ "_errors_" ++ (now() as String {format: "yyyyMMdd"}) ++ ".csv"&#93;' doc:name="error File" doc:id="2e9f8432-d275-4fc2-b8c5-eb1464c50a1a" variableName="errorFile" />
+						<os:contains doc:name="contains error File" doc:id="fd9a937d-0195-49f7-8598-82e364d3dcdd" key="#[vars.errorFile&#93;" objectStore="orders_lastupdated_store" target="headerExists"/>
+						<logger level="DEBUG" doc:name="DEBUG LOG" doc:id="b973329d-0ac9-4692-bc93-0819efb3d9a2" message="#[payload&#93;" />
+						<choice doc:name="header Exists or not" doc:id="b3cb9a15-437f-43f6-b327-f24906aff187" >
+							<when expression="#[vars.headerExists == true&#93;" >
+								<logger level="DEBUG" doc:name="DEBUG LOG" doc:id="a8b84093-89c8-4a04-81db-5881345da57c" message="#[payload&#93;" />
+								<ftp:write doc:name="appending the error File" doc:id="f2eebf88-1b89-473b-9b1a-1ce53582e434" config-ref="FTP_Config" path="#[vars.errorFile&#93;" mode="APPEND" >
+									<ftp:content ><![CDATA[#[%dw 2.0
+output text/csv header=false
+&#45;&#45;-
+[payload - "status"&#93;&#93;&#93;&#93;></ftp:content>
+								</ftp:write>
+								<logger level="DEBUG" doc:name="DEBUG LOG" doc:id="70733356-60e2-4345-9a50-052801b910e8" message="#[payload&#93;" />
+							</when>
+							<otherwise >
+								<ftp:write doc:name="appending the data into file" doc:id="a2896520-211c-4738-91a2-ec8bdc55cad4" config-ref="FTP_Config" path="#[vars.errorFile&#93;" mode="APPEND" >
+									<ftp:content ><![CDATA[#[%dw 2.0
+output text/csv header=true
+&#45;&#45;-
+payload - "status"&#93;&#93;&#93;></ftp:content>
+								</ftp:write>
+								<logger level="DEBUG" doc:name="DEBUG LOG" doc:id="93aa3bc9-c6c1-497e-b8ad-15337971aa31" message="#[payload&#93;" />
+								<os:store doc:name="Store all the data" doc:id="01943938-2740-4bff-b31c-9cd18bfcb990" key="#[vars.errorFile&#93;" objectStore="orders_lastupdated_store"/>
+								<logger level="DEBUG" doc:name="DEBUG LOG" doc:id="e0eee8d8-1482-4a7d-9983-71a0aab72894" message="#[payload&#93;" />
+							
+</otherwise>
+						</choice>
+					</batch:step>
+				</batch:process-records>
+				<batch:on-complete >
+					<sftp:move doc:name="archiving the file" doc:id="4fa190e9-1a28-4130-9b57-5002fcc0b05b" config-ref="SFTP_Config" sourcePath="#[vars.filePath&#93;" targetPath="/archive"/>
+				</batch:on-complete>
+			
+</batch:job>
+		</foreach>
+	</flow> [STUDIO] -->
+</mule>

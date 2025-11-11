@@ -1,0 +1,25 @@
+%dw 2.0
+
+type auto_fd743fa8_ee2c_44c1_b68b_dd3c6cc4b529_Output_Variables_successList = Array<org_mule_runtime_api_message_Message {"typeId": "org.mule.runtime.api.message.Message"}>
+type org_mule_runtime_api_message_Message = {|
+  payload: String, 
+  attributes: org_mule_extension_ftp_api_ftp_FtpFileAttributes {"typeAlias": "FtpFileAttributes",
+  "class": "org.mule.extension.ftp.api.ftp.FtpFileAttributes",
+  "typeId": "org.mule.extension.ftp.api.ftp.FtpFileAttributes"}
+|} {"typeId": "org.mule.runtime.api.message.Message"}
+type org_mule_extension_ftp_api_ftp_FtpFileAttributes = {|
+  timestamp?: DateTime {"typeId": "java.time.LocalDateTime"}, 
+  size: Number, 
+  regularFile?: Boolean {"typeId": "boolean"}, 
+  directory?: Boolean {"typeId": "boolean"}, 
+  symbolicLink?: Boolean {"typeId": "boolean"}, 
+  path: String, 
+  name: String
+|} {"typeAlias": "FtpFileAttributes",
+"class": "org.mule.extension.ftp.api.ftp.FtpFileAttributes",
+"typeId": "org.mule.extension.ftp.api.ftp.FtpFileAttributes"}
+
+
+
+
+
