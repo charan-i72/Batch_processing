@@ -1,0 +1,9 @@
+%dw 2.0
+
+type auto_6011089b_0643_4c5c_b0c2_ed9ffc269930_Input_Payload = {
+  failedRecords: Number, 
+  insertedRecords: Number, 
+  message: String, 
+  _?: Any
+}
+

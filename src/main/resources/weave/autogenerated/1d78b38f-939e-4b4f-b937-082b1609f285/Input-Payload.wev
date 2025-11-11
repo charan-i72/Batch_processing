@@ -1,0 +1,9 @@
+%dw 2.0
+
+type auto_1d78b38f_939e_4b4f_b937_082b1609f285_Input_Payload = {
+  subject: String, 
+  to: String, 
+  body: String, 
+  _?: Any
+}
+

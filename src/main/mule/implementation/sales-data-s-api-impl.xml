@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns:email="http://www.mulesoft.org/schema/mule/email"
+      xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+      xmlns:db="http://www.mulesoft.org/schema/mule/db"
+      xmlns="http://www.mulesoft.org/schema/mule/core"
+      xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+      xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="
+        http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+        http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd
+        http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+        http://www.mulesoft.org/schema/mule/email http://www.mulesoft.org/schema/mule/email/current/mule-email.xsd">
+
+    <sub-flow name="post-email-sub-flow">
+    
+    <logger level="INFO" message="post-email-sub-flow started" doc:name="post-email-sub-flow started"/>
+
+    <!-- convert everything to clean String -->
+
+    <!-- FIX: convert stream → pure string -->
+
+    <ee:transform doc:name="incoming payload" doc:id="0c9cfe20-d3e1-4bc1-8256-58373e05bae6" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+payload]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<ee:transform doc:name="as String" doc:id="b4b2b414-9de8-4477-be1b-201ba171206b" >
+			<ee:message >
+			</ee:message>
+			<ee:variables >
+				<ee:set-variable variableName="emailBody" ><![CDATA[%dw 2.0
+output application/json
+var items = payload.body splitBy ","
+---
+(items map (item) -> {
+     (trim((item splitBy ":")[0])): ( trim((item splitBy ":")[1]))
+}) reduce ((item, acc = {}) -> acc ++ item)
+]]></ee:set-variable>
+				<ee:set-variable variableName="emailSubject" ><![CDATA[%dw 2.0
+output application/java
+---
+payload.subject as String]]></ee:set-variable>
+				<ee:set-variable variableName="emailTo" ><![CDATA[%dw 2.0
+output application/java
+---
+payload.to as String]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+		<parse-template doc:name="html body" doc:id="04be45c9-74bb-4470-b11c-1ddcff0a20ae" target="htmlBody" targetValue="#[payload]">
+			<content >&lt;!DOCTYPE html&gt;
+&lt;html&gt;
+  &lt;body style=&quot;font-family: Arial, sans-serif;&quot;&gt;
+    &lt;h3&gt;Dear Team,&lt;/h3&gt;
+
+    &lt;p&gt;The latest sales batch has completed. Here are the details:&lt;/p&gt;
+
+    &lt;table border=&quot;1&quot; cellpadding=&quot;6&quot; cellspacing=&quot;0&quot; style=&quot;border-collapse:collapse;&quot;&gt;
+      &lt;thead style=&quot;background-color:#f2f2f2;&quot;&gt;
+        &lt;tr&gt;
+          &lt;th&gt;File Name&lt;/th&gt;
+          &lt;th&gt;Status&lt;/th&gt;
+          &lt;th&gt;Timestamp&lt;/th&gt;
+        &lt;/tr&gt;
+      &lt;/thead&gt;
+      &lt;tbody&gt;
+        &lt;tr&gt;
+          &lt;td&gt;#[vars.emailBody.&quot;File Name&quot;]&lt;/td&gt;
+          &lt;td&gt;#[vars.emailBody.&quot;Status&quot;]&lt;/td&gt;
+          &lt;td&gt;#[vars.emailBody.&quot;Timestamp&quot;]&lt;/td&gt;
+        &lt;/tr&gt;
+      &lt;/tbody&gt;
+    &lt;/table&gt;
+
+    &lt;p&gt;Regards,&lt;br/&gt;Sales Data Automation System&lt;/p&gt;
+  &lt;/body&gt;
+&lt;/html&gt;
+</content>
+		</parse-template>
+		<email:send config-ref="Email_SMTP"
+                fromAddress="kagulacharanyadavv@gmail.com"
+                subject="#[vars.emailSubject]" toAddresses="#[[vars.emailTo]]" doc:name="Sending mail">
+        <email:body contentType="text/html" encoding="UTF-8">
+            <email:content><![CDATA[#[vars.htmlBody]]]></email:content>
+        </email:body>
+    </email:send>
+
+    <ee:transform doc:name="response">
+        <ee:message>
+            <ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+{
+    status: "SENT",
+    message: "Email sent successfully to " ++ vars.emailTo
+}
+]]></ee:set-payload>
+        </ee:message>
+    </ee:transform>
+		<logger level="INFO" doc:name="post-email-sub-flow ended" doc:id="1595d6ef-96ee-4d98-8051-48ec46820009" message="sub-flow post-email-sub-flow ended"/>
+
+
+</sub-flow>
+
+
+    <sub-flow name="post-insert-sub-flow" doc:id="d35d4cad-555d-4319-ae3b-746d4a897edc">
+
+        <logger level="INFO"
+                doc:name="sub-flow started"
+                doc:id="3412de0f-35da-4127-a3e8-a090f928963a"
+                message='sub-flow "post-insert-sub-flow" started'/>
+
+        <foreach doc:name="For Each" doc:id="a9d942c8-94c1-45d5-8c9f-114bdb5a299d">
+
+            <db:insert doc:name="Insert"
+                       doc:id="cd75bddb-f985-4255-8deb-0a1746b281d1"
+                       config-ref="Database_Config">
+
+                <db:sql>
+                    <![CDATA[
+                    INSERT INTO sales_data
+                      (customer_id, product_id, product_name, quantity, amount, order_date)
+                    VALUES
+                      (:CustomerID, :ProductID, :ProductName, :Quantity, :Amount, :OrderDate);
+                    ]]>
+                </db:sql>
+
+                <db:input-parameters><![CDATA[#[payload]]]></db:input-parameters>
+
+            </db:insert>
+
+        </foreach>
+
+        <ee:transform doc:name="Transform Message"
+                      doc:id="7eba6b6c-3511-4f45-8801-c175e5d4545a">
+            <ee:message>
+                <ee:set-payload>
+                    <![CDATA[
+                    %dw 2.0
+                    output application/json
+                    ---
+                    {
+                       insertedRecords: payload.size(),
+                       message: "All records inserted successfully into Neon DB."
+                    }
+                    ]]>
+                </ee:set-payload>
+            </ee:message>
+        </ee:transform>
+
+        <logger level="INFO"
+                doc:name="sub-flow ended"
+                doc:id="a80f3256-ab1a-493e-968e-0f429888f93b"
+                message='sub-flow "post-insert-sub-flow" ended'/>
+
+    </sub-flow>
+
+</mule>
